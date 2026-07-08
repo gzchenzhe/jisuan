@@ -1,4 +1,4 @@
-const cacheName = "loan-calculator-pwa-v3";
+const cacheName = "loan-calculator-pwa-v4";
 const assets = [
   "./",
   "./index.html",

@@ -1,10 +1,9 @@
-const stateKey = "commercialLoanCalculatorStateV2";
+const stateKey = "commercialLoanCalculatorStateV3";
 
 const form = document.querySelector("#loanForm");
 const amountWanInput = document.querySelector("#amountWan");
 const termYearsInput = document.querySelector("#termYears");
 const annualRateInput = document.querySelector("#annualRate");
-const rateDiscountInput = document.querySelector("#rateDiscount");
 const firstPaymentDateInput = document.querySelector("#firstPaymentDate");
 const formError = document.querySelector("#formError");
 const scheduleBody = document.querySelector("#scheduleBody");
@@ -23,6 +22,13 @@ let toastTimer = 0;
 const methodLabels = {
   equalInstallment: "等额本息",
   equalPrincipal: "等额本金",
+};
+
+const defaultValues = {
+  amountWan: "35.9",
+  termYears: "5",
+  annualRate: "6",
+  method: "equalInstallment",
 };
 
 const moneyFormatter = new Intl.NumberFormat("zh-CN", {
@@ -54,39 +60,67 @@ function setSelectedMethod(method) {
   }
 }
 
-function parseYearMonth(value) {
-  const match = String(value).trim().match(/^(\d{4})\D{0,3}(\d{1,2})/);
+function getBeijingToday() {
+  const parts = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  const day = parts.find((part) => part.type === "day")?.value;
+  return `${year}-${month}-${day}`;
+}
+
+function parsePaymentDate(value) {
+  const match = String(value).trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) {
     return null;
   }
 
   const year = Number(match[1]);
   const month = Number(match[2]);
-  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+  const day = Number(match[3]);
+  const maxDay = daysInMonth(year, month);
+  if (
+    !Number.isInteger(year)
+    || !Number.isInteger(month)
+    || !Number.isInteger(day)
+    || month < 1
+    || month > 12
+    || day < 1
+    || day > maxDay
+  ) {
     return null;
   }
 
-  return { year, month };
+  return { year, month, day };
 }
 
-function formatYearMonth(year, month) {
-  return `${year}年${String(month).padStart(2, "0")}月`;
+function daysInMonth(year, month) {
+  return new Date(year, month, 0).getDate();
 }
 
-function addMonths(start, offset) {
+function formatPaymentDate(date) {
+  return `${date.year}年${String(date.month).padStart(2, "0")}月${String(date.day).padStart(2, "0")}日`;
+}
+
+function addPaymentMonths(start, offset) {
   const monthIndex = start.month - 1 + offset;
-  return {
+  const date = {
     year: start.year + Math.floor(monthIndex / 12),
     month: (monthIndex % 12) + 1,
   };
+  date.day = Math.min(start.day, daysInMonth(date.year, date.month));
+  return date;
 }
 
 function getInputs() {
   const amountWan = parseNumber(amountWanInput.value);
   const termYears = parseNumber(termYearsInput.value);
   const annualRate = parseNumber(annualRateInput.value);
-  const rateDiscount = parseNumber(rateDiscountInput.value);
-  const firstPaymentDate = parseYearMonth(firstPaymentDateInput.value);
+  const firstPaymentDate = parsePaymentDate(firstPaymentDateInput.value);
   const method = getSelectedMethod();
 
   return {
@@ -95,8 +129,7 @@ function getInputs() {
     termYears,
     periods: termYears * 12,
     annualRate,
-    rateDiscount,
-    effectiveAnnualRate: annualRate * rateDiscount,
+    effectiveAnnualRate: annualRate,
     firstPaymentDate,
     method,
   };
@@ -119,12 +152,8 @@ function validateInputs(inputs) {
     return "请输入不小于 0 的贷款利率。";
   }
 
-  if (!Number.isFinite(inputs.rateDiscount) || inputs.rateDiscount < 0) {
-    return "请输入不小于 0 的贷款利率折扣。";
-  }
-
   if (!inputs.firstPaymentDate) {
-    return "请输入正确的首次还款日期，例如 2026年06月。";
+    return "请选择正确的首次还款日期。";
   }
 
   if (!methodLabels[inputs.method]) {
@@ -143,7 +172,7 @@ function calculateEqualInstallment(inputs) {
   let rawRemaining = inputs.amount;
 
   for (let period = 1; period <= inputs.periods; period += 1) {
-    const date = addMonths(inputs.firstPaymentDate, period - 1);
+    const date = addPaymentMonths(inputs.firstPaymentDate, period - 1);
     const rawInterest = rawRemaining * monthlyRate;
     const rawPrincipal = rawPayment - rawInterest;
     rawRemaining -= rawPrincipal;
@@ -155,7 +184,7 @@ function calculateEqualInstallment(inputs) {
     rows.push({
       period,
       date,
-      label: `第${period}期[${formatYearMonth(date.year, date.month)}]`,
+      label: `第${period}期[${formatPaymentDate(date)}]`,
       payment: round2(rawPayment),
       principal: round2(rawPrincipal),
       interest: round2(rawInterest),
@@ -183,7 +212,7 @@ function calculateEqualPrincipal(inputs) {
   let rawRemaining = inputs.amount;
 
   for (let period = 1; period <= inputs.periods; period += 1) {
-    const date = addMonths(inputs.firstPaymentDate, period - 1);
+    const date = addPaymentMonths(inputs.firstPaymentDate, period - 1);
     const rawInterest = rawRemaining * monthlyRate;
     const rawPrincipal = period === inputs.periods ? rawRemaining : rawPrincipalBase;
     const rawPayment = rawPrincipal + rawInterest;
@@ -196,7 +225,7 @@ function calculateEqualPrincipal(inputs) {
     rows.push({
       period,
       date,
-      label: `第${period}期[${formatYearMonth(date.year, date.month)}]`,
+      label: `第${period}期[${formatPaymentDate(date)}]`,
       payment: round2(rawPayment),
       principal: round2(rawPrincipal),
       interest: round2(rawInterest),
@@ -262,7 +291,6 @@ function saveState() {
     amountWan: amountWanInput.value,
     termYears: termYearsInput.value,
     annualRate: annualRateInput.value,
-    rateDiscount: rateDiscountInput.value,
     firstPaymentDate: firstPaymentDateInput.value,
     method: getSelectedMethod(),
   };
@@ -280,12 +308,19 @@ function loadState() {
     amountWanInput.value = state.amountWan ?? amountWanInput.value;
     termYearsInput.value = state.termYears ?? termYearsInput.value;
     annualRateInput.value = state.annualRate ?? annualRateInput.value;
-    rateDiscountInput.value = state.rateDiscount ?? rateDiscountInput.value;
     firstPaymentDateInput.value = state.firstPaymentDate ?? firstPaymentDateInput.value;
     setSelectedMethod(state.method || "equalInstallment");
   } catch {
     localStorage.removeItem(stateKey);
   }
+}
+
+function resetDefaults() {
+  amountWanInput.value = defaultValues.amountWan;
+  termYearsInput.value = defaultValues.termYears;
+  annualRateInput.value = defaultValues.annualRate;
+  firstPaymentDateInput.value = getBeijingToday();
+  setSelectedMethod(defaultValues.method);
 }
 
 function updateCalculation() {
@@ -305,17 +340,16 @@ function updateCalculation() {
   return true;
 }
 
-function clearAll() {
-  amountWanInput.value = "";
-  termYearsInput.value = "";
-  annualRateInput.value = "";
-  rateDiscountInput.value = "";
-  firstPaymentDateInput.value = "";
-  setSelectedMethod("equalInstallment");
+function invalidateResult() {
   formError.textContent = "";
+  saveState();
+  renderEmpty("请点击计算生成结果。");
+}
+
+function resetAll() {
+  resetDefaults();
   localStorage.removeItem(stateKey);
-  renderEmpty();
-  amountWanInput.focus();
+  updateCalculation();
 }
 
 function showToast(message) {
@@ -359,7 +393,7 @@ function buildCsv(result) {
     ["贷款金额(元)", inputs.amount.toFixed(2)],
     ["贷款期数", inputs.periods],
     ["还款方式", methodLabels[inputs.method]],
-    ["首次还款日期", formatYearMonth(inputs.firstPaymentDate.year, inputs.firstPaymentDate.month)],
+    ["首次还款日期", formatPaymentDate(inputs.firstPaymentDate)],
     [],
     ...getExportRows(result),
   ];
@@ -455,7 +489,7 @@ function createPlanCanvas(result) {
   const infoLines = [
     `贷款年利率： ${inputs.effectiveAnnualRate.toFixed(2)}%`,
     `贷款金额： ${formatMoney(inputs.amount)} 元    贷款期数： ${inputs.periods} 期`,
-    `还款方式： ${methodLabels[inputs.method]}    首次还款日期： ${formatYearMonth(inputs.firstPaymentDate.year, inputs.firstPaymentDate.month)}`,
+    `还款方式： ${methodLabels[inputs.method]}    首次还款日期： ${formatPaymentDate(inputs.firstPaymentDate)}`,
     `合计： 还款金额 ${formatMoney(result.totalPayment)} 元    本金 ${formatMoney(result.totalPrincipal)} 元    利息 ${formatMoney(result.totalInterest)} 元`,
   ];
 
@@ -578,9 +612,9 @@ form.addEventListener("submit", (event) => {
   updateCalculation();
 });
 
-form.addEventListener("input", updateCalculation);
-form.addEventListener("change", updateCalculation);
-clearButton.addEventListener("click", clearAll);
+form.addEventListener("input", invalidateResult);
+form.addEventListener("change", invalidateResult);
+clearButton.addEventListener("click", resetAll);
 exportCsvButton.addEventListener("click", downloadCsv);
 exportImageButton.addEventListener("click", downloadLongImage);
 
@@ -590,5 +624,6 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
   });
 }
 
+firstPaymentDateInput.value = getBeijingToday();
 loadState();
 updateCalculation();

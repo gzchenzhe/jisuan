@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="商业贷款计算器">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>商业贷款计算器</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./icons/icon-192.png">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="app-frame">
+      <header class="title-bar">
+        <h1>商业贷款计算器</h1>
+      </header>
+
+      <main class="calculator">
+        <form id="loanForm" class="loan-form" autocomplete="off">
+          <section class="form-section" aria-label="贷款信息">
+            <label class="form-row" for="amountWan">
+              <span>贷款金额(万元)</span>
+              <input id="amountWan" name="amountWan" type="number" min="0" step="0.01" inputmode="decimal" value="35.9">
+            </label>
+
+            <label class="form-row" for="termYears">
+              <span>贷款期限(年)</span>
+              <input id="termYears" name="termYears" type="number" min="1" step="1" inputmode="numeric" value="5">
+            </label>
+
+            <label class="form-row" for="annualRate">
+              <span>贷款利率(%)</span>
+              <input id="annualRate" name="annualRate" type="number" min="0" step="0.0001" inputmode="decimal" value="6">
+            </label>
+
+            <label class="form-row" for="rateDiscount">
+              <span>贷款利率折扣(倍)</span>
+              <input id="rateDiscount" name="rateDiscount" type="number" min="0" step="0.01" inputmode="decimal" value="1">
+            </label>
+
+            <label class="form-row" for="firstPaymentDate">
+              <span>首次还款日期(年月)</span>
+              <input id="firstPaymentDate" name="firstPaymentDate" type="text" inputmode="numeric" value="2026年06月">
+            </label>
+
+            <div class="form-row method-row">
+              <span>还款方式</span>
+              <div class="segmented-control" role="radiogroup" aria-label="还款方式">
+                <label>
+                  <input type="radio" name="method" value="equalInstallment" checked>
+                  <span>等额本息</span>
+                </label>
+                <label>
+                  <input type="radio" name="method" value="equalPrincipal">
+                  <span>等额本金</span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <p class="form-error" id="formError" role="alert" aria-live="polite"></p>
+
+          <section class="action-section" aria-label="操作">
+            <button class="action-button neutral" id="clearButton" type="button">清空</button>
+            <button class="action-button outline" id="exportCsvButton" type="button" disabled>导出CSV</button>
+            <button class="action-button primary" id="exportImageButton" type="button" disabled>导出长图</button>
+          </section>
+        </form>
+
+        <section class="summary-section" aria-label="测算结果">
+          <div class="summary-row">
+            <span>贷款利率(%)</span>
+            <strong id="resultRate">--</strong>
+          </div>
+          <div class="summary-row">
+            <span>累计支付利息(元)</span>
+            <strong id="resultInterest">--</strong>
+          </div>
+          <div class="summary-row">
+            <span>累计还款总额(元)</span>
+            <strong id="resultTotal">--</strong>
+          </div>
+        </section>
+
+        <section class="payment-section" aria-label="每期还款">
+          <div class="summary-row large">
+            <span>每期还款(元)</span>
+            <strong id="resultPayment">--</strong>
+          </div>
+        </section>
+
+        <section class="table-section" aria-label="还款明细">
+          <table class="schedule-table">
+            <colgroup>
+              <col>
+              <col>
+              <col>
+              <col>
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">期数[还款日期]</th>
+                <th scope="col">本金(元)</th>
+                <th scope="col">利息(元)</th>
+                <th scope="col">剩余本金(元)</th>
+              </tr>
+            </thead>
+            <tbody id="scheduleBody">
+              <tr class="empty-row">
+                <td colspan="4">请输入贷款信息后计算。</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="./app.js" defer></script>
+  </body>
+</html>

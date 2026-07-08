@@ -340,16 +340,16 @@ function updateCalculation() {
   return true;
 }
 
-function invalidateResult() {
-  formError.textContent = "";
-  saveState();
-  renderEmpty("请点击计算生成结果。");
-}
-
 function resetAll() {
-  resetDefaults();
+  amountWanInput.value = "";
+  termYearsInput.value = "";
+  annualRateInput.value = "";
+  firstPaymentDateInput.value = "";
+  setSelectedMethod(defaultValues.method);
+  formError.textContent = "";
   localStorage.removeItem(stateKey);
-  updateCalculation();
+  renderEmpty();
+  amountWanInput.focus();
 }
 
 function showToast(message) {
@@ -612,8 +612,8 @@ form.addEventListener("submit", (event) => {
   updateCalculation();
 });
 
-form.addEventListener("input", invalidateResult);
-form.addEventListener("change", invalidateResult);
+form.addEventListener("input", updateCalculation);
+form.addEventListener("change", updateCalculation);
 clearButton.addEventListener("click", resetAll);
 exportCsvButton.addEventListener("click", downloadCsv);
 exportImageButton.addEventListener("click", downloadLongImage);
